@@ -194,4 +194,90 @@ class AdminService {
     )
         .toList();
   }
+
+  /// Invite a user or assign gallery access as a Platform Admin.
+  Future<Map<String, dynamic>> addAdminGalleryMember({
+    required int projectId,
+    required String email,
+    required String role,
+  }) async {
+    final response = await http.post(
+      Uri.parse(
+        '${AppConfig.baseUrl}/projects/'
+            '$projectId/gallery/members',
+      ),
+      headers: {
+        ...await _authorizedHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'email': email.trim(),
+        'role': role,
+      }),
+    );
+
+    final dynamic decoded = response.body.isNotEmpty
+        ? jsonDecode(response.body)
+        : null;
+
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      final message = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+
+      throw Exception(
+        message ?? 'Failed to assign gallery access.',
+      );
+    }
+
+    if (decoded is! Map<String, dynamic> ||
+        decoded['success'] != true) {
+      throw Exception(
+        decoded is Map<String, dynamic>
+            ? decoded['message']?.toString() ??
+            'Invalid gallery access response.'
+            : 'Invalid gallery access response.',
+      );
+    }
+
+    return decoded;
+  }
+
+  /// Remove a gallery member or pending invitation as a Platform Admin.
+  Future<void> removeAdminGalleryMember({
+    required int projectId,
+    required int memberId,
+  }) async {
+    final response = await http.delete(
+      Uri.parse(
+        '${AppConfig.baseUrl}/admin/projects/'
+            '$projectId/gallery/members/$memberId',
+      ),
+      headers: await _authorizedHeaders(),
+    );
+
+    final dynamic decoded = response.body.isNotEmpty
+        ? jsonDecode(response.body)
+        : null;
+
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      final message = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+
+      throw Exception(
+        message ?? 'Failed to remove gallery access.',
+      );
+    }
+
+    if (decoded is Map<String, dynamic> &&
+        decoded['success'] == false) {
+      throw Exception(
+        decoded['message']?.toString() ??
+            'Failed to remove gallery access.',
+      );
+    }
+  }
 }

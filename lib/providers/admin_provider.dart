@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:stories_by_parin/services/admin_service.dart';
 
 import '../models/gallery_member.dart';
+import '../models/project_model.dart';
 
 class AdminProvider extends ChangeNotifier {
   final AdminService _adminService = AdminService.adminService;
@@ -19,6 +20,10 @@ class AdminProvider extends ChangeNotifier {
   bool _isLoadingGalleryMembers = false;
   int? _galleryMembersProjectId;
   String? _galleryMembersError;
+  bool _isUpdatingGalleryMember = false;
+  int? _updatingGalleryMemberId;
+  String? _galleryMemberActionError;
+  String? _galleryMemberActionMessage;
 
   List<Map<String, dynamic>> get projects => _projects;
   List<Map<String, dynamic>> get users => _users;
@@ -45,6 +50,16 @@ class AdminProvider extends ChangeNotifier {
   int get enabledGalleries => _projects
       .where((project) => project['is_enabled'] == true)
       .length;
+
+  bool get isUpdatingGalleryMember => _isUpdatingGalleryMember;
+
+  int? get updatingGalleryMemberId => _updatingGalleryMemberId;
+
+  String? get galleryMemberActionError =>
+      _galleryMemberActionError;
+
+  String? get galleryMemberActionMessage =>
+      _galleryMemberActionMessage;
 
   Future<void> loadGalleryMembers(int projectId) async {
     if (_isLoadingGalleryMembers &&
@@ -162,6 +177,90 @@ class AdminProvider extends ChangeNotifier {
       _isUpdating = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> addGalleryMember({
+    required int projectId,
+    required String email,
+    required GalleryRole role,
+  }) async {
+    if (_isUpdatingGalleryMember) return false;
+
+    _isUpdatingGalleryMember = true;
+    _galleryMemberActionError = null;
+    _galleryMemberActionMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _adminService.addAdminGalleryMember(
+        projectId: projectId,
+        email: email.trim(),
+        role: role.name,
+      );
+
+      // Refresh the list without starting another loading cycle.
+      final members =
+      await _adminService.getAdminGalleryMembers(projectId);
+
+      _galleryMembers = members;
+      _galleryMembersProjectId = projectId;
+
+      _galleryMemberActionMessage =
+          response['message']?.toString() ??
+              'Gallery access updated successfully.';
+
+      return true;
+    } catch (e) {
+      _galleryMemberActionError = _cleanError(e);
+      return false;
+    } finally {
+      _isUpdatingGalleryMember = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> removeGalleryMember({
+    required int projectId,
+    required int memberId,
+  }) async {
+    if (_isUpdatingGalleryMember) return false;
+
+    _isUpdatingGalleryMember = true;
+    _updatingGalleryMemberId = memberId;
+    _galleryMemberActionError = null;
+    _galleryMemberActionMessage = null;
+    notifyListeners();
+
+    try {
+      await _adminService.removeAdminGalleryMember(
+        projectId: projectId,
+        memberId: memberId,
+      );
+
+      final members =
+      await _adminService.getAdminGalleryMembers(projectId);
+
+      _galleryMembers = members;
+      _galleryMembersProjectId = projectId;
+
+      _galleryMemberActionMessage =
+      'Gallery access removed successfully.';
+
+      return true;
+    } catch (e) {
+      _galleryMemberActionError = _cleanError(e);
+      return false;
+    } finally {
+      _isUpdatingGalleryMember = false;
+      _updatingGalleryMemberId = null;
+      notifyListeners();
+    }
+  }
+
+  void clearGalleryMemberActionMessages() {
+    _galleryMemberActionError = null;
+    _galleryMemberActionMessage = null;
+    notifyListeners();
   }
 
   /// Refresh the list without replacing the screen with a loader.
