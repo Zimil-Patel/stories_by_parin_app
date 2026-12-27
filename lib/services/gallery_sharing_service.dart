@@ -212,11 +212,23 @@ class GallerySharingService {
   }
 
   /// Approve or reject an access request.
+
+  /// Approve or reject an access request.
   Future<Map<String, dynamic>> resolveAccessRequest({
     required int projectId,
     required int requestId,
     required bool approve,
+    String role = 'viewer',
   }) async {
+    // Validate the selected gallery role.
+    if (approve && role != 'owner' && role != 'viewer') {
+      throw ArgumentError.value(
+        role,
+        'role',
+        'Role must be owner or viewer.',
+      );
+    }
+
     final response = await http.post(
       Uri.parse(
         '${AppConfig.baseUrl}/projects/$projectId/'
@@ -225,11 +237,13 @@ class GallerySharingService {
       headers: await _authorizedHeaders(jsonContent: true),
       body: jsonEncode({
         'approve': approve,
+        if (approve) 'role': role,
       }),
     );
 
     return _decodeObject(response);
   }
+
 
   // --------------------------------------------------
   // EMAIL INVITATIONS

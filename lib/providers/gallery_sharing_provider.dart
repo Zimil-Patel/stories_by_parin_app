@@ -200,6 +200,7 @@ class GallerySharingProvider extends ChangeNotifier {
     required int projectId,
     required int requestId,
     required bool approve,
+    String role = "viewer"
   }) async {
     _isPerformingAction = true;
     _error = null;
@@ -210,6 +211,7 @@ class GallerySharingProvider extends ChangeNotifier {
         projectId: projectId,
         requestId: requestId,
         approve: approve,
+        role: role,
       );
 
       final result = await _service.getAccessRequests(
