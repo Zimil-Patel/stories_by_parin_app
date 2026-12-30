@@ -13,6 +13,7 @@ class AccessRequestCard extends StatelessWidget {
     required this.request,
   });
 
+
   Future<void> _decide(
       BuildContext context, {
         required bool approve,
@@ -33,38 +34,95 @@ class AccessRequestCard extends StatelessWidget {
 
     final action = approve ? 'Approve' : 'Reject';
 
+    // Viewer is selected by default.
+    String selectedRole = 'viewer';
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('$action access request?'),
-        content: Text(
-          approve
-              ? 'Approve this request? The requester will receive gallery access.'
-              : 'Reject this request? The requester will not receive gallery access.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text('$action access request?'),
+              content: approve
+                  ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Select the role you want to assign '
+                        'to this requester.',
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Allow role selection only for approval.
+                  RadioGroup<String>(
+                    groupValue: selectedRole,
+                    onChanged: (value) {
+                      if (value == null) return;
+
+                      setDialogState(() {
+                        selectedRole = value;
+                      });
+                    },
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RadioListTile<String>(
+                          value: 'owner',
+                          title: Text('Owner'),
+                          subtitle: Text(
+                            'Can manage gallery access, '
+                                'members and sharing.',
+                          ),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        RadioListTile<String>(
+                          value: 'viewer',
+                          title: Text('Viewer'),
+                          subtitle: Text(
+                            'Can view gallery photos.',
+                          ),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+                  : const Text(
+                'Reject this request? The requester '
+                    'will not receive gallery access.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(true),
+                  child: Text(action),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
 
+    // Do nothing if the dialog was cancelled or dismissed.
     if (confirmed != true || !context.mounted) return;
 
     final provider = context.read<GallerySharingProvider>();
 
+    // Send the selected role through the provider.
     final success = await provider.resolveAccessRequest(
       projectId: projectId,
       requestId: requestId,
       approve: approve,
+      role: selectedRole,
     );
 
     if (!context.mounted) return;
@@ -74,13 +132,15 @@ class AccessRequestCard extends StatelessWidget {
         content: Text(
           success
               ? approve
-              ? 'Access request approved.'
+              ? 'Access request approved as '
+              '${selectedRole == 'owner' ? 'Owner' : 'Viewer'}.'
               : 'Access request rejected.'
               : provider.error ?? 'Could not process the request.',
         ),
       ),
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
