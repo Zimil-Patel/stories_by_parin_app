@@ -9,6 +9,7 @@ import 'package:stories_by_parin/screens/gallery%20sharing%20screen/components/a
 import 'package:stories_by_parin/screens/gallery%20sharing%20screen/components/share_link_tab.dart';
 import 'package:stories_by_parin/widgets/app_background.dart';
 
+import '../../providers/profile_provider.dart';
 import 'components/gallery_invitations_tab.dart';
 
 class GallerySharingScreen extends StatefulWidget {
@@ -41,6 +42,12 @@ class _GallerySharingScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
+      final isAdmin =
+          context.read<ProfileProvider>().profile?.isAdmin ?? false;
+
+      // Do not fetch sharing data for unauthorized users.
+      if (!widget.project.isOwner && !isAdmin) return;
+
       final provider = context.read<GallerySharingProvider>();
 
       provider.fetchShareLinks(widget.project.id);
@@ -60,12 +67,20 @@ class _GallerySharingScreenState
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.project.isOwner) {
+
+    // Check whether the current user is a Platform Admin.
+    final isAdmin =
+    context.watch<ProfileProvider>().profile?.isAdmin ?? false;
+
+    // Allow either a gallery Owner or a Platform Admin.
+    final canManageSharing = widget.project.isOwner || isAdmin;
+
+    if (!canManageSharing) {
       return Scaffold(
         appBar: AppBar(title: const Text('Gallery Sharing')),
         body: const Center(
           child: Text(
-            'Only gallery Owners can manage sharing.',
+              'Only gallery Owners or Platform Admins can manage sharing.',
           ),
         ),
       );

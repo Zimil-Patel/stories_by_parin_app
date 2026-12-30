@@ -47,7 +47,7 @@ class _AdminGalleryMembersScreenState
   }
 
   Future<void> _showAddMemberDialog() async {
-    final emailController = TextEditingController();
+    String enteredEmail = '';
     GalleryRole selectedRole = GalleryRole.viewer;
     final formKey = GlobalKey<FormState>();
 
@@ -65,7 +65,6 @@ class _AdminGalleryMembersScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextFormField(
-                      controller: emailController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
                       autofocus: true,
@@ -74,6 +73,9 @@ class _AdminGalleryMembersScreenState
                         hintText: 'user@example.com',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
+                      onChanged: (value) {
+                        enteredEmail = value;
+                      },
                       validator: (value) {
                         final email = value?.trim() ?? '';
                         final emailPattern =
@@ -141,7 +143,7 @@ class _AdminGalleryMembersScreenState
                     if (!formKey.currentState!.validate()) return;
 
                     Navigator.of(dialogContext).pop((
-                    email: emailController.text.trim(),
+                    email: enteredEmail.trim(),
                     role: selectedRole,
                     ));
                   },
@@ -153,8 +155,6 @@ class _AdminGalleryMembersScreenState
         );
       },
     );
-
-    emailController.dispose();
 
     if (!mounted || result == null) return;
 

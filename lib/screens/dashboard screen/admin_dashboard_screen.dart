@@ -6,7 +6,10 @@ import 'package:provider/provider.dart';
 import 'package:stories_by_parin/providers/admin_provider.dart';
 import 'package:stories_by_parin/widgets/app_background.dart';
 
+import '../../models/project_model.dart';
 import '../admin users screen/admin_users_screen.dart';
+import '../gallery members screen/admin_gallery_member_screen.dart';
+import '../gallery sharing screen/gallery_sharing_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -415,6 +418,57 @@ class _AdminDashboardScreenState
               ],
             ),
             const SizedBox(height: 12),
+
+          // Show member management only when a gallery exists.
+            if (galleryId != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AdminGalleryMembersScreen(
+                          projectId: projectId,
+                          projectName: projectName,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.people_alt_outlined),
+                  label: const Text('Manage Members'),
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+
+                    // Build the Project object using the Admin project data.
+                    final galleryProject = Project(
+                      id: projectId,
+                      name: projectName,
+                      createdAt: project['created_at']?.toString() ?? '',
+                      galleryId: galleryId,
+                      isGalleryEnabled: isEnabled == true,
+                    );
+
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => GallerySharingScreen(
+                          project: galleryProject,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.people_alt_outlined),
+                  label: const Text('Manage Sharing'),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+
             if (galleryId == null)
               Align(
                 alignment: Alignment.centerRight,
