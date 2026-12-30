@@ -10,6 +10,12 @@ import '../../models/project_model.dart';
 import '../../providers/admin_provider.dart';
 import '../../widgets/app_background.dart';
 
+enum _AdminGalleryMemberAction {
+  makeOwner,
+  makeViewer,
+  remove,
+}
+
 class AdminGalleryMembersScreen extends StatefulWidget {
   final int projectId;
   final String projectName;
@@ -176,6 +182,70 @@ class _AdminGalleryMembersScreenState
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Confirm and update a gallery member's role as Admin.
+  Future<void> _confirmAndChangeRole({
+    required GalleryMember member,
+    required GalleryRole newRole,
+  }) async {
+    final newRoleLabel =
+    newRole == GalleryRole.owner ? 'Owner' : 'Viewer';
+
+    final description = newRole == GalleryRole.owner
+        ? 'Owners can manage gallery membership and invitations.'
+        : 'Viewers can access gallery photos but cannot manage members.';
+
+    // Ask for confirmation before changing permissions.
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Change member role?'),
+        content: Text(
+          'Change ${member.email} to $newRoleLabel?\n\n'
+              '$description',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop(false);
+            },
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop(true);
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    final provider = context.read<AdminProvider>();
+
+    // Update the member using the Admin endpoint.
+    final success = await provider.updateGalleryMemberRole(
+      projectId: widget.projectId,
+      memberId: member.id,
+      role: newRole,
+    );
+
+    if (!mounted) return;
+
+    // Display the result of the operation.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? '${member.email} is now a $newRoleLabel.'
+              : provider.galleryMemberActionError ??
+              'Could not update the member role.',
+        ),
+      ),
     );
   }
 
@@ -396,7 +466,8 @@ class _AdminGalleryMembersScreenState
     final hasPhoto = member.photoUrl != null &&
         member.photoUrl!.trim().isNotEmpty;
 
-    final isRemoving = provider.isUpdatingGalleryMember &&
+    // Show loading for either role changes or removal.
+    final isBusy = provider.isUpdatingGalleryMember &&
         provider.updatingGalleryMemberId == member.id;
 
     final roleLabel = member.role?.name ?? 'Unknown';
@@ -463,21 +534,89 @@ class _AdminGalleryMembersScreenState
             ],
           ),
         ),
-        trailing: isRemoving
+        trailing: isBusy
             ? const SizedBox(
           width: 22,
           height: 22,
           child: CircularProgressIndicator(strokeWidth: 2),
         )
-            : IconButton(
-          tooltip: 'Remove access',
-          onPressed: provider.isUpdatingGalleryMember
-              ? null
-              : () => _confirmRemoveMember(member),
-          icon: Icon(
-            Icons.person_remove_outlined,
-            color: theme.colorScheme.error,
-          ),
+            : PopupMenuButton<_AdminGalleryMemberAction>(
+          tooltip: 'Manage member',
+          enabled: !provider.isUpdatingGalleryMember,
+
+          // Handle the selected management action.
+          onSelected: (action) {
+            switch (action) {
+              case _AdminGalleryMemberAction.makeOwner:
+                _confirmAndChangeRole(
+                  member: member,
+                  newRole: GalleryRole.owner,
+                );
+                break;
+
+              case _AdminGalleryMemberAction.makeViewer:
+                _confirmAndChangeRole(
+                  member: member,
+                  newRole: GalleryRole.viewer,
+                );
+                break;
+
+              case _AdminGalleryMemberAction.remove:
+                _confirmRemoveMember(member);
+                break;
+            }
+          },
+
+          itemBuilder: (context) => [
+            // Promote a Viewer to Owner.
+            if (member.role == GalleryRole.viewer)
+              const PopupMenuItem<_AdminGalleryMemberAction>(
+                value: _AdminGalleryMemberAction.makeOwner,
+                child: Row(
+                  children: [
+                    Icon(Icons.admin_panel_settings_outlined),
+                    SizedBox(width: 10),
+                    Text('Make Owner'),
+                  ],
+                ),
+              ),
+
+            // Admins can demote any Owner.
+            if (member.role == GalleryRole.owner)
+              const PopupMenuItem<_AdminGalleryMemberAction>(
+                value: _AdminGalleryMemberAction.makeViewer,
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline),
+                    SizedBox(width: 10),
+                    Text('Make Viewer'),
+                  ],
+                ),
+              ),
+
+            // Preserve the existing remove access functionality.
+            PopupMenuItem<_AdminGalleryMemberAction>(
+              value: _AdminGalleryMemberAction.remove,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.person_remove_outlined,
+                    color: theme.colorScheme.error,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Remove access',
+                    style: TextStyle(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          icon: const Icon(Icons.more_vert),
         ),
       ),
     );

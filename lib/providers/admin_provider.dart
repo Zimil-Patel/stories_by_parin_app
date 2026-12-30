@@ -257,6 +257,61 @@ class AdminProvider extends ChangeNotifier {
     }
   }
 
+  /// Change a gallery member's role as a Platform Admin.
+  Future<bool> updateGalleryMemberRole({
+    required int projectId,
+    required int memberId,
+    required GalleryRole role,
+  }) async {
+    // Prevent multiple membership operations at the same time.
+    if (_isUpdatingGalleryMember) return false;
+
+    // Set loading state for the selected member.
+    _isUpdatingGalleryMember = true;
+    _updatingGalleryMemberId = memberId;
+
+    // Clear previous action messages.
+    _galleryMemberActionError = null;
+    _galleryMemberActionMessage = null;
+
+    notifyListeners();
+
+    try {
+      // Send the selected role to the Admin endpoint.
+      final response =
+      await _adminService.updateAdminGalleryMemberRole(
+        projectId: projectId,
+        memberId: memberId,
+        role: role.name,
+      );
+
+      // Refresh the gallery members with their updated roles.
+      final members =
+      await _adminService.getAdminGalleryMembers(projectId);
+
+      _galleryMembers = members;
+      _galleryMembersProjectId = projectId;
+
+      // Store the success message for the UI.
+      _galleryMemberActionMessage =
+          response['message']?.toString() ??
+              'Gallery member role updated successfully.';
+
+      return true;
+    } catch (error) {
+      // Store the backend error for the UI.
+      _galleryMemberActionError = _cleanError(error);
+
+      return false;
+    } finally {
+      // Reset loading state regardless of success or failure.
+      _isUpdatingGalleryMember = false;
+      _updatingGalleryMemberId = null;
+
+      notifyListeners();
+    }
+  }
+
   void clearGalleryMemberActionMessages() {
     _galleryMemberActionError = null;
     _galleryMemberActionMessage = null;

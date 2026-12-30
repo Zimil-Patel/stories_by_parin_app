@@ -81,7 +81,7 @@ class DashboardScreen extends StatelessWidget {
 
                 const SizedBox(height: 30),
 
-                DashboardActionCard(
+                if(!profile.isAdmin) DashboardActionCard(
                   title: 'Projects',
                   subtitle: 'Manage your photography shoots',
                   icon: Icons.photo_library_outlined,

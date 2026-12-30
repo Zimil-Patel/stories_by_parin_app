@@ -280,4 +280,58 @@ class AdminService {
       );
     }
   }
+
+  /// Change a gallery member's role as a Platform Admin.
+  Future<Map<String, dynamic>> updateAdminGalleryMemberRole({
+    required int projectId,
+    required int memberId,
+    required String role,
+  }) async {
+    // Validate the requested gallery role.
+    if (role != 'owner' && role != 'viewer') {
+      throw ArgumentError('Role must be owner or viewer.');
+    }
+
+    // Send the authenticated role-change request.
+    final response = await http.patch(
+      Uri.parse(
+        '${AppConfig.baseUrl}/admin/projects/'
+            '$projectId/gallery/members/$memberId',
+      ),
+      headers: {
+        ...await _authorizedHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'role': role,
+      }),
+    );
+
+    // Decode the backend response.
+    final dynamic decoded = response.body.isNotEmpty
+        ? jsonDecode(response.body)
+        : null;
+
+    // Handle unsuccessful HTTP responses.
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      final message = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+
+      throw Exception(
+        message ?? 'Failed to update gallery member role.',
+      );
+    }
+
+    // Verify that the backend completed the operation.
+    if (decoded is! Map<String, dynamic> ||
+        decoded['success'] != true) {
+      throw Exception(
+        'Invalid gallery member role update response.',
+      );
+    }
+
+    return decoded;
+  }
 }
