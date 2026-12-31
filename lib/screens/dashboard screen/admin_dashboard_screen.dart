@@ -8,6 +8,7 @@ import 'package:stories_by_parin/widgets/app_background.dart';
 
 import '../../models/project_model.dart';
 import '../admin users screen/admin_users_screen.dart';
+import '../event screen/event_screen.dart';
 import '../gallery members screen/admin_gallery_member_screen.dart';
 import '../gallery sharing screen/gallery_sharing_screen.dart';
 
@@ -350,6 +351,27 @@ class _AdminDashboardScreenState
     );
   }
 
+  void _openProject(Map<String, dynamic> project) {
+    // Convert the Admin API response into a Project object.
+    final selectedProject = Project(
+      id: project['id'] as int,
+      name: project['name']?.toString() ?? 'Unnamed Project',
+      createdAt: project['created_at']?.toString() ?? '',
+      galleryId: project['gallery_id'] as int?,
+      isGalleryEnabled: project['is_enabled'] as bool?,
+    );
+
+    // Reuse the existing project event screen.
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EventScreen(
+          project: selectedProject,
+        ),
+      ),
+    );
+  }
+
+
   Widget _buildProjectCard(Map<String, dynamic> project) {
     final projectName =
         project['name']?.toString() ?? 'Unnamed Project';
@@ -418,6 +440,18 @@ class _AdminDashboardScreenState
               ],
             ),
             const SizedBox(height: 12),
+
+            // Admins can browse any project, even without a gallery.
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => _openProject(project),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('View Project'),
+              ),
+            ),
+
+            const SizedBox(height: 8),
 
           // Show member management only when a gallery exists.
             if (galleryId != null) ...[
