@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:stories_by_parin/models/project_model.dart';
 import 'package:stories_by_parin/providers/photo_provider.dart';
 
+import '../providers/profile_provider.dart';
+
 class FavouriteButton extends StatelessWidget {
   final int photoId;
   final GalleryRole role;
@@ -41,7 +43,10 @@ class FavouriteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 
-    if(role != GalleryRole.owner) return SizedBox.shrink();
+    final isAdmin =
+        context.watch<ProfileProvider>().profile?.isAdmin ?? false;
+
+    if(role != GalleryRole.owner && !isAdmin) return SizedBox.shrink();
 
     // Listen to PhotoProvider so this button automatically
     // rebuilds whenever the favourite state changes.

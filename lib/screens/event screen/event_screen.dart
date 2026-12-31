@@ -8,6 +8,7 @@ import 'package:stories_by_parin/models/project_model.dart';
 import 'package:stories_by_parin/providers/event_provider.dart';
 import 'package:stories_by_parin/providers/people_provider.dart';
 import 'package:stories_by_parin/providers/photo_provider.dart';
+import 'package:stories_by_parin/providers/profile_provider.dart';
 import 'package:stories_by_parin/providers/selfie_search_provider.dart';
 
 import 'package:stories_by_parin/screens/event%20screen/components/person_card.dart';
@@ -110,7 +111,10 @@ class _EventScreenState extends State<EventScreen> {
                       }
 
                       final events = provider.events;
-                      final showFavourites = widget.project.isOwner;
+
+                      final isAdmin = context.watch<ProfileProvider>().profile?.isAdmin ?? false;
+
+                      final showFavourites = widget.project.isOwner || isAdmin;
 
                       return RefreshIndicator(
                         onRefresh: () {
