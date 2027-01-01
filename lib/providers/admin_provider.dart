@@ -10,13 +10,18 @@ class AdminProvider extends ChangeNotifier {
 
   List<Map<String, dynamic>> _projects = [];
   List<Map<String, dynamic>> _users = [];
+  Map<String, dynamic>? _userDetails;
+  List<GalleryMember> _galleryMembers = [];
 
+  int? _selectedUserId;
+  int _userDetailsRequestId = 0;
+  bool _isLoadingUserDetails = false;
+  String? _userDetailsError;
   bool _isLoading = false;
   bool _isLoadingUsers = false;
   bool _isUpdating = false;
   String? _errorMessage;
   String? _actionMessage;
-  List<GalleryMember> _galleryMembers = [];
   bool _isLoadingGalleryMembers = false;
   int? _galleryMembersProjectId;
   String? _galleryMembersError;
@@ -24,6 +29,7 @@ class AdminProvider extends ChangeNotifier {
   int? _updatingGalleryMemberId;
   String? _galleryMemberActionError;
   String? _galleryMemberActionMessage;
+
 
   List<Map<String, dynamic>> get projects => _projects;
   List<Map<String, dynamic>> get users => _users;
@@ -60,6 +66,43 @@ class AdminProvider extends ChangeNotifier {
 
   String? get galleryMemberActionMessage =>
       _galleryMemberActionMessage;
+
+  Map<String, dynamic>? get userDetails => _userDetails;
+
+  int? get selectedUserId => _selectedUserId;
+
+  bool get isLoadingUserDetails => _isLoadingUserDetails;
+
+  String? get userDetailsError => _userDetailsError;
+
+  /// Return the selected user's profile.
+  Map<String, dynamic>? get selectedUser {
+    return _userDetails?['user'] as Map<String, dynamic>?;
+  }
+
+  /// Return gallery membership statistics.
+  Map<String, dynamic> get userGalleryStatistics {
+    return _userDetails?['statistics']
+    as Map<String, dynamic>? ??
+        {};
+  }
+
+  /// Return all galleries assigned to the selected user.
+  List<Map<String, dynamic>> get userAssignedGalleries {
+    final galleries = _userDetails?['galleries'] as List?;
+
+    if (galleries == null) {
+      return [];
+    }
+
+    return galleries
+        .map(
+          (gallery) => Map<String, dynamic>.from(
+        gallery as Map,
+      ),
+    )
+        .toList();
+  }
 
   Future<void> loadGalleryMembers(int projectId) async {
     if (_isLoadingGalleryMembers &&
@@ -101,6 +144,56 @@ class AdminProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Load a registered user's profile and assigned galleries.
+  Future<void> loadUserDetails(int userId) async {
+    // Avoid duplicate requests for the same user.
+    if (_isLoadingUserDetails &&
+        _selectedUserId == userId) {
+      return;
+    }
+
+    // Identify this request so older responses can be ignored.
+    final requestId = ++_userDetailsRequestId;
+
+    // Clear the previous user's details when switching users.
+    if (_selectedUserId != userId) {
+      _userDetails = null;
+    }
+
+    _selectedUserId = userId;
+    _isLoadingUserDetails = true;
+    _userDetailsError = null;
+
+    notifyListeners();
+
+    try {
+      // Fetch the selected user's details from FastAPI.
+      final details =
+      await _adminService.getAdminUserDetails(userId);
+
+      // Ignore responses belonging to an older request.
+      if (requestId != _userDetailsRequestId) {
+        return;
+      }
+
+      _userDetails = details;
+    } catch (error) {
+      if (requestId != _userDetailsRequestId) {
+        return;
+      }
+
+      _userDetailsError = _cleanError(error);
+    } finally {
+      // Only the latest request can reset the loading state.
+      if (requestId == _userDetailsRequestId) {
+        _isLoadingUserDetails = false;
+        notifyListeners();
+      }
+    }
+  }
+
+
 
   /// Load all projects and their gallery statuses.
   Future<void> loadProjects() async {

@@ -155,6 +155,48 @@ class AdminService {
     );
   }
 
+  /// Fetch a registered user's profile, assigned galleries
+  /// and gallery membership statistics.
+  Future<Map<String, dynamic>> getAdminUserDetails(
+      int userId,
+      ) async {
+    // Send an authenticated request to the Admin endpoint.
+    final response = await http.get(
+      Uri.parse(
+        '${AppConfig.baseUrl}/admin/users/$userId',
+      ),
+      headers: await _authorizedHeaders(),
+    );
+
+    // Decode the backend JSON response.
+    final dynamic decoded = response.body.isNotEmpty
+        ? jsonDecode(response.body)
+        : null;
+
+    // Handle unsuccessful HTTP responses.
+    if (response.statusCode != 200) {
+      final message = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+
+      throw Exception(
+        message ?? 'Failed to load user details.',
+      );
+    }
+
+    // Validate the expected response structure.
+    if (decoded is! Map<String, dynamic> ||
+        decoded['success'] != true ||
+        decoded['user'] is! Map<String, dynamic> ||
+        decoded['statistics'] is! Map<String, dynamic> ||
+        decoded['galleries'] is! List) {
+      throw Exception('Invalid admin user details response.');
+    }
+
+    // Return the complete user details response.
+    return decoded;
+  }
+
   Future<List<GalleryMember>> getAdminGalleryMembers(
       int projectId,
       ) async {

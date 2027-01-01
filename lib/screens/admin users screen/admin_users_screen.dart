@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import 'package:stories_by_parin/providers/admin_provider.dart';
 import 'package:stories_by_parin/widgets/app_background.dart';
 
+import 'admin_user_detail_screen.dart';
+
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -40,6 +42,19 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           lastName.toLowerCase().contains(query) ||
           email.toLowerCase().contains(query);
     }).toList();
+  }
+
+  /// Open the selected registered user's details.
+  void _openUserDetails(Map<String, dynamic> user) {
+    final userId = user['id'] as int;
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AdminUserDetailsScreen(
+          userId: userId,
+        ),
+      ),
+    );
   }
 
   @override
@@ -212,6 +227,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: ListTile(
+                              onTap: () => _openUserDetails(user),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 10,
@@ -240,13 +256,28 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(email),
                               ),
-                              trailing: isAdmin
-                                  ? const Chip(
-                                label: Text('Admin'),
-                                avatar: Icon(Icons.verified_user, size: 16),
-                              )
-                                  : const Chip(
-                                label: Text('User'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isAdmin)
+                                    const Chip(
+                                      label: Text('Admin'),
+                                      avatar: Icon(
+                                        Icons.verified_user,
+                                        size: 16,
+                                      ),
+                                    )
+                                  else
+                                    const Chip(
+                                      label: Text('User'),
+                                    ),
+
+                                  const SizedBox(width: 4),
+
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                  ),
+                                ],
                               ),
                             ),
                           );
